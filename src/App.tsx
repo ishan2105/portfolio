@@ -315,7 +315,16 @@ function Hero() {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 1, delay: 0.15 }}
         >
+          <div className="tech-stack-row" aria-label="Technology stack">
+            <span>JAVA</span>
+            <span>REACT.JS</span>
+            <span>SPRING BOOT</span>
+            <span>MONGODB</span>
+          </div>
           <div className="portrait-frame">
+            <div className="portrait-fallback" aria-hidden="true">
+              <span>ISHAN GUPTA</span>
+            </div>
             <img
               src={profile.photo}
               alt="Ishan Gupta"
@@ -326,14 +335,11 @@ function Hero() {
                 e.currentTarget.style.display = "none";
               }}
             />
-            <div className="portrait-fallback">
-              <span>IG</span>
-            </div>
           </div>
-          <div className="tech-chip chip-one">JAVA</div>
-          <div className="tech-chip chip-two">REACT.JS</div>
-          <div className="tech-chip chip-three">SPRING BOOT</div>
-          <div className="tech-chip chip-four">MONGODB</div>
+          <div className="portrait-monogram" aria-hidden="true">
+            <span>ISHAN </span>
+            <span className="portrait-gupta">GUPTA</span>
+          </div>
         </motion.div>
       </div>
     </section>
@@ -640,7 +646,7 @@ function ResumeSection({ onView }: { onView: () => void }) {
       <div>
         <Reveal>
           <p className="eyebrow">THE COMPLETE STORY</p>
-          <h2>THE COMPLETE STORY.</h2>
+          <h2>THE COMPLETE STORY</h2>
           <p>
             Explore my professional background, technical skills, academic
             journey and experience.
