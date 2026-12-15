@@ -2234,6 +2234,14 @@ footer > button {
   top: calc(4vh + 10px);
   right: calc((100vw - min(1180px, 96vw)) / 2 + 12px);
   z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
+}
+
+.modal-close svg {
+  display: block;
 }
 
 .modal-content {
