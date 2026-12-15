@@ -1,7 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   ExternalLink,
@@ -477,18 +479,24 @@ function ProjectsSection({
       <div className="section-inner">
         <Reveal>
           <p className="eyebrow">ORIGINAL PRODUCTIONS</p>
-          <h2 className="section-title">SELECTED WORKS</h2>
+          <h2 className="section-title">MY ORIGINALS</h2>
           <p className="section-lead">
-            Every project represents an idea transformed into a digital
-            experience.
+            A collection of ideas, experiments and digital experiences built through code.
           </p>
         </Reveal>
         <div className="project-rail">
           {projects.map((p, i) => (
             <motion.article
               key={p.id}
+              layoutId={`project-card-${p.id}`}
               className={`project-card art-${p.art}`}
-              whileHover={{ y: -10 }}
+              style={{
+                "--project-from": p.palette.from,
+                "--project-via": p.palette.via,
+                "--project-to": p.palette.to,
+                "--project-accent": p.palette.accent,
+              } as CSSProperties}
+              whileHover={{ y: -8 }}
               role="button"
               tabIndex={0}
               aria-label={`View details for ${p.title}`}
@@ -502,23 +510,51 @@ function ProjectsSection({
             >
               <div className="project-art">
                 <span>0{i + 1}</span>
-                <div className="project-art-ui">
-                  <i />
-                  <i />
-                  <i />
-                </div>
+                {p.coverImage ? (
+                  <img
+                    src={p.coverImage}
+                    alt={`${p.title} project cover`}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <div className="project-art-ui" aria-hidden="true">
+                    <div className="project-art-window">
+                      <i />
+                      <i />
+                      <i />
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="project-info">
-                <p>{p.category}</p>
+                <div className="project-card-meta">
+                  <p>{p.category}</p>
+                  <span>{p.year}</span>
+                </div>
                 <h3>{p.title}</h3>
+                <p className="project-logline">{p.logline}</p>
                 <div className="tag-row">
-                  {p.technologies.slice(0, 4).map((t) => (
+                  {p.stack.slice(0, 4).map((t) => (
                     <span key={t}>{t}</span>
                   ))}
                 </div>
-                <button type="button" tabIndex={-1}>
-                  VIEW DETAILS <ArrowRight size={16} />
-                </button>
+                <div className="project-card-actions">
+                  <button type="button" tabIndex={-1}>
+                    VIEW PROJECT <ArrowRight size={16} />
+                  </button>
+                  {p.github && (
+                    <a
+                      href={p.github}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`View ${p.title} source code on GitHub`}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <ExternalLink size={18} />
+                    </a>
+                  )}
+                </div>
               </div>
             </motion.article>
           ))}
@@ -790,98 +826,347 @@ function Footer({ replay }: { replay: () => void }) {
 function ProjectModal({
   project,
   onClose,
+  onSwitch,
 }: {
   project: (typeof projects)[number] | null;
   onClose: () => void;
+  onSwitch: (project: (typeof projects)[number]) => void;
 }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!project) return;
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
+    previousFocus.current = document.activeElement as HTMLElement;
     document.body.classList.add("modal-open");
-    window.addEventListener("keydown", key);
+    window.requestAnimationFrame(() => closeRef.current?.focus());
     return () => {
       document.body.classList.remove("modal-open");
-      window.removeEventListener("keydown", key);
+      previousFocus.current?.focus();
     };
-  }, [project, onClose]);
+  }, [project]);
+
+  useEffect(() => {
+    if (!project) return;
+    const key = (event: KeyboardEvent) => {
+      if (lightboxIndex !== null) {
+        if (event.key === "Escape") setLightboxIndex(null);
+        if (event.key === "ArrowLeft") {
+          setLightboxIndex((current) =>
+            current === null
+              ? null
+              : (current - 1 + project.screenshots.length) %
+                project.screenshots.length,
+          );
+        }
+        if (event.key === "ArrowRight") {
+          setLightboxIndex((current) =>
+            current === null ? null : (current + 1) % project.screenshots.length,
+          );
+        }
+        return;
+      }
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [project, lightboxIndex, onClose]);
+
+  if (!project) return null;
+
+  const screenshots = project.screenshots;
+  const showLightbox = lightboxIndex !== null;
+  const activeScreenshot =
+    lightboxIndex !== null ? screenshots[lightboxIndex] : null;
+
   return (
     <AnimatePresence>
-      {project && (
+      <motion.div
+        key={project.id}
+        className="modal-backdrop"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${project.title} project details`}
+        onClick={onClose}
+      >
         <motion.div
-          className="modal-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${project.title} project details`}
-          onClick={onClose}
+          layoutId={`project-card-${project.id}`}
+          className="project-modal"
+          onClick={(event) => event.stopPropagation()}
+          initial={{ scale: 0.96, y: 24 }}
+          animate={{ scale: 1, y: 0 }}
+          exit={{ scale: 0.96, y: 20 }}
+          transition={{ type: "spring", stiffness: 180, damping: 24 }}
         >
-          <motion.div
-            className="project-modal"
-            onClick={(event) => event.stopPropagation()}
-            initial={{ scale: 0.94, y: 30 }}
-            animate={{ scale: 1, y: 0 }}
-            exit={{ scale: 0.96, y: 20 }}
+          <button
+            ref={closeRef}
+            className="modal-close"
+            onClick={onClose}
+            aria-label="Close project details"
           >
-            <button
-              className="modal-close"
-              onClick={onClose}
-              aria-label="Close"
-            >
-              <X />
-            </button>
-            <div className={`modal-art art-${project.art}`}>
-              <span>{project.title}</span>
-            </div>
-            <div className="modal-content">
-              <p className="eyebrow">{project.category}</p>
+            <X />
+          </button>
+
+          <div
+            className={`project-modal-hero art-${project.art}`}
+            style={{
+              "--project-from": project.palette.from,
+              "--project-via": project.palette.via,
+              "--project-to": project.palette.to,
+              "--project-accent": project.palette.accent,
+            } as CSSProperties}
+          >
+            {project.coverImage ? (
+              <img src={project.coverImage} alt={`${project.title} cover`} />
+            ) : (
+              <div className="project-modal-artwork" aria-hidden="true">
+                <span>{project.title}</span>
+                <div className="project-modal-window"><i /><i /><i /></div>
+              </div>
+            )}
+            <div className="project-modal-hero-copy">
+              <p className="eyebrow">{project.genre}</p>
               <h2>{project.title}</h2>
+              <p>{project.logline}</p>
               <div className="modal-meta">
                 <span>{project.type}</span>
                 <span>{project.role}</span>
-                {project.date && <span>{project.date}</span>}
-              </div>
-              <div className="modal-columns">
-                <div>
-                  <h3>Overview</h3>
-                  <p>{project.description}</p>
-                  <h3>My Contribution</h3>
-                  <p>{project.contribution}</p>
-                </div>
-                <div>
-                  <h3>Features</h3>
-                  <ul>
-                    {project.features.map((f) => (
-                      <li key={f}>{f}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-              <h3>Technologies</h3>
-              <div className="tag-row">
-                {project.technologies.map((t) => (
-                  <span key={t}>{t}</span>
-                ))}
-              </div>
-              <div className="modal-links">
-                {project.github && (
-                  <a href={project.github} target="_blank" rel="noreferrer">
-                    <ExternalLink size={16} /> Repository
-                  </a>
-                )}
-                {project.live && (
-                  <a href={project.live} target="_blank" rel="noreferrer">
-                    <ExternalLink size={16} /> Live Demo
-                  </a>
-                )}
+                <span>{project.year}</span>
               </div>
             </div>
-          </motion.div>
+          </div>
+
+          <div className="modal-content">
+            <motion.section
+              className="showcase-overview"
+              initial={{ opacity: 0, y: 22 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.12 }}
+            >
+              <div>
+                <p className="eyebrow">PROJECT OVERVIEW</p>
+                <h3>What it is</h3>
+                <p>{project.overview}</p>
+                {project.problem && (
+                  <>
+                    <h3>Problem addressed</h3>
+                    <p>{project.problem}</p>
+                  </>
+                )}
+              </div>
+              <div>
+                {project.solution && (
+                  <>
+                    <h3>The approach</h3>
+                    <p>{project.solution}</p>
+                  </>
+                )}
+                <h3>My contribution</h3>
+                <p>{project.contribution}</p>
+              </div>
+            </motion.section>
+
+            <section className="showcase-section">
+              <p className="eyebrow">VISUAL STORY</p>
+              <h3>Project Screenshots</h3>
+              {screenshots.length > 0 ? (
+                <div className="project-gallery">
+                  {screenshots.map((shot, index) => (
+                    <button
+                      key={shot.src}
+                      className={index === 0 ? "gallery-feature" : "gallery-thumb"}
+                      onClick={() => setLightboxIndex(index)}
+                      aria-label={`Open screenshot: ${shot.caption}`}
+                    >
+                      <img
+                        src={shot.src}
+                        alt={shot.alt}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <span>{shot.caption}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="gallery-placeholder">
+                  <p>Authentic application screenshots will appear here.</p>
+                  <span>Illustrative project artwork only</span>
+                </div>
+              )}
+            </section>
+
+            <section className="showcase-section">
+              <p className="eyebrow">UNDER THE HOOD</p>
+              <h3>Key Features</h3>
+              <div className="feature-grid">
+                {project.features.map((feature, index) => (
+                  <motion.article
+                    key={feature}
+                    initial={{ opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: index * 0.04 }}
+                  >
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                    <h4>{feature}</h4>
+                  </motion.article>
+                ))}
+              </div>
+            </section>
+
+            <section className="showcase-section">
+              <p className="eyebrow">MY ROLE</p>
+              <h3>Personal Contribution</h3>
+              <p className="showcase-contribution">{project.contribution}</p>
+            </section>
+
+            <section className="showcase-section">
+              <p className="eyebrow">TECHNOLOGY STACK</p>
+              <h3>Built with</h3>
+              <div className="showcase-tech">
+                {project.stack.map((technology) => (
+                  <span key={technology}>{technology}</span>
+                ))}
+              </div>
+            </section>
+
+            <section className="showcase-section">
+              <p className="eyebrow">DEVELOPMENT WORKFLOW</p>
+              <h3>How it came together</h3>
+              <div className="workflow-grid">
+                {(project.workflow || project.build).map((step, index) => (
+                  <article key={step}>
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                    <p>{step}</p>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            {(project.github || project.liveDemo || project.live) && (
+              <section className="showcase-section showcase-links">
+                <div>
+                  <p className="eyebrow">PROJECT LINKS</p>
+                  <h3>Explore the product</h3>
+                </div>
+                <div>
+                  {project.github && (
+                    <a href={project.github} target="_blank" rel="noreferrer">
+                      <ExternalLink size={18} /> VIEW SOURCE CODE
+                    </a>
+                  )}
+                  {(project.liveDemo || project.live) && (
+                    <a
+                      href={project.liveDemo || project.live}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLink size={18} /> LIVE PROJECT
+                    </a>
+                  )}
+                </div>
+              </section>
+            )}
+
+            <section className="showcase-section more-projects">
+              <p className="eyebrow">CONTINUE WATCHING</p>
+              <h3>More Projects</h3>
+              <div className="more-project-grid">
+                {projects
+                  .filter((item) => item.id !== project.id)
+                  .map((item) => (
+                    <button key={item.id} onClick={() => onSwitch(item)}>
+                      <span>{item.genre}</span>
+                      <strong>{item.title}</strong>
+                      <ArrowRight size={18} />
+                    </button>
+                  ))}
+              </div>
+            </section>
+          </div>
         </motion.div>
-      )}
+
+        <AnimatePresence>
+          {showLightbox && activeScreenshot && (
+            <motion.div
+              className="project-lightbox"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Project screenshot viewer"
+              onClick={() => setLightboxIndex(null)}
+              onTouchStart={(event) => setTouchStart(event.touches[0].clientX)}
+              onTouchEnd={(event) => {
+                if (touchStart === null) return;
+                const distance = event.changedTouches[0].clientX - touchStart;
+                if (Math.abs(distance) > 50) {
+                  setLightboxIndex((current) =>
+                    current === null
+                      ? null
+                      : (current + (distance < 0 ? 1 : -1) + screenshots.length) %
+                        screenshots.length,
+                  );
+                }
+                setTouchStart(null);
+              }}
+            >
+              <button
+                className="lightbox-close"
+                onClick={() => setLightboxIndex(null)}
+                aria-label="Close screenshot viewer"
+              >
+                <X />
+              </button>
+              <button
+                className="lightbox-nav lightbox-prev"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setLightboxIndex(
+                    ((lightboxIndex as number) - 1 + screenshots.length) %
+                      screenshots.length,
+                  );
+                }}
+                aria-label="Previous screenshot"
+              >
+                <ChevronLeft />
+              </button>
+              <motion.figure
+                key={activeScreenshot.src}
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <img src={activeScreenshot.src} alt={activeScreenshot.alt} />
+                <figcaption>
+                  <span>{activeScreenshot.caption}</span>
+                  <b>{(lightboxIndex as number) + 1} / {screenshots.length}</b>
+                </figcaption>
+              </motion.figure>
+              <button
+                className="lightbox-nav lightbox-next"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setLightboxIndex(
+                    ((lightboxIndex as number) + 1) % screenshots.length,
+                  );
+                }}
+                aria-label="Next screenshot"
+              >
+                <ChevronRight />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
     </AnimatePresence>
   );
 }
@@ -1003,6 +1288,27 @@ export default function App() {
     });
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    const syncProjectFromUrl = () => {
+      const slug = new URLSearchParams(window.location.search).get("project");
+      setProject(projects.find((item) => item.slug === slug) || null);
+    };
+    syncProjectFromUrl();
+    window.addEventListener("popstate", syncProjectFromUrl);
+    return () => window.removeEventListener("popstate", syncProjectFromUrl);
+  }, []);
+  const openProject = (nextProject: (typeof projects)[number]) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("project", nextProject.slug);
+    window.history.pushState({}, "", url);
+    setProject(nextProject);
+  };
+  const closeProject = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("project");
+    window.history.replaceState({}, "", url);
+    setProject(null);
+  };
   const replay = () => {
     setOpening(true);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -1025,7 +1331,7 @@ export default function App() {
             <ContinueExploring />
             <About />
             <Journey />
-            <ProjectsSection onOpen={setProject} />
+            <ProjectsSection onOpen={openProject} />
             <Skills />
             <Experience />
             <Leadership />
@@ -1033,7 +1339,12 @@ export default function App() {
             <Contact />
           </main>
           <Footer replay={replay} />
-          <ProjectModal project={project} onClose={() => setProject(null)} />
+          <ProjectModal
+            key={project?.id || "project-closed"}
+            project={project}
+            onClose={closeProject}
+            onSwitch={openProject}
+          />
           <ResumeModal
             key={resume ? "resume-open" : "resume-closed"}
             open={resume}
